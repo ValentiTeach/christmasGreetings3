@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Небо і земля</title>
+<meta name="claude:search" content="Різдвяна 3D-листівка з паперу для привітання з Різдвом Христовим. На столі розгортається біла картка: піднімаються гори з шарів, паперові ялинки, хати й церква, з неба спускаються сніжинки, прилітає ангел із сурмою. Хор співає коляду «Небо і земля нині торжествують», слова з'являються в такт, а шари землі рухаються за мелодією. Надвечір світиться прорізана зоря-витинанка, наприкінці привітання і кнопка повтору. Pop-up paper Christmas card, carol, WebGL.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bona+Nova:ital,wght@0,400;1,400&display=swap">
+<style>
+/* Білий папір і синій папір: одна палітра на обидві теми */
+:root{color-scheme:light;--paper:#dce7f0;--ink:#1c4270;--snow:#f6fafd}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font:400 19px/1.35 'Bona Nova',Georgia,serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0;cursor:grab;opacity:0;transition:opacity 1.2s}
+canvas:active{cursor:grabbing}.ready canvas{opacity:1}.plain canvas{display:none}
+h1,p{margin:0;text-wrap:balance}
+.layer{position:fixed;inset:0;pointer-events:none;padding:max(20px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(30px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left));transition:opacity 1.4s,visibility 1.4s}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#gate{display:grid;align-content:end;justify-items:center;padding-bottom:13vh}
+#open{--p:0;pointer-events:auto;font:inherit;font-size:20px;color:var(--snow);min-height:56px;min-width:236px;padding:0 32px;border:0;border-radius:4px;cursor:pointer;background:linear-gradient(90deg,var(--ink) calc(var(--p)*100%),#7d9dbd 0);transition:background-color .3s,scale .2s}
+#open:disabled{cursor:progress}.ready #open:hover{background:#0f2f56}#open:active{scale:.97}
+:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+#sound{position:fixed;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));width:48px;height:48px;border:0;border-radius:4px;background:#f6fafdb8;color:var(--ink);cursor:pointer;display:grid;place-items:center;z-index:2}
+#sound[hidden]{display:none}#sound svg{width:22px;height:22px}#sound rect{transform-box:fill-box;transform-origin:center;transition:scale .3s}
+#sound[aria-pressed=false] rect{scale:1 .22}#sound[aria-pressed=true] rect{animation:beat .79s ease-in-out infinite alternate}#sound rect:nth-child(2){animation-delay:-.2s!important}#sound rect:nth-child(3){animation-delay:-.6s!important}#sound rect:nth-child(4){animation-delay:-.4s!important}
+@keyframes beat{from{scale:1 .4}to{scale:1 1}}
+#veil{position:fixed;inset:0;pointer-events:none;background:var(--paper);opacity:0}
+#again,#replay{color:var(--ink);font:inherit;cursor:pointer}
+#again{position:fixed;top:max(14px,env(safe-area-inset-top));right:calc(max(14px,env(safe-area-inset-right)) + 56px);width:48px;height:48px;padding:0;border:0;border-radius:4px;background:#f6fafdb8;display:grid;place-items:center;z-index:2}#again svg{width:22px;height:22px}
+#replay{pointer-events:auto;font-size:20px;min-height:52px;padding:0 28px;border:0;border-radius:4px;background:var(--snow);margin-top:6px}
+#wish,.end #sing,.end #hint{display:none!important}.end #wish{display:grid!important;gap:8px;justify-items:center}[hidden]{display:none!important}
+#near{opacity:0;visibility:hidden;display:grid;align-content:end;justify-items:center;text-align:center;gap:8px;padding-bottom:max(9vh,56px);transition-property:opacity,visibility,color}
+#near #wish p{max-width:none}#near #sing{min-height:1.25em;opacity:0;transition:opacity .4s}#near #sing.on{opacity:1}#sing span{font-size:inherit!important;opacity:.5!important;transition:opacity .3s}#sing span.sung{opacity:1!important}
+#near p{font-style:italic;font-size:clamp(23px,6.3vw,31px);line-height:1.22;max-width:15em}#near #hint{font-size:16px;opacity:.85;transition:opacity 1s}.fed #near #hint{opacity:0}
+.eve #near{color:var(--snow)}.eve #sound,.eve #again{background:#1c427080;color:var(--snow)}
+[data-scene=near] #near{opacity:1;visibility:visible}.zoomed #near{opacity:0;transition-duration:.4s}
+body:not([data-scene=gate]) #gate{opacity:0;visibility:hidden;transition-duration:.5s}
+@media (min-aspect-ratio:125/100){#gate{padding-bottom:7vh}#near{align-content:center;justify-items:start;text-align:left;padding:0 0 0 max(5vw,24px,env(safe-area-inset-left))}#near{padding-right:0}#wish{justify-items:start!important}#near #sing{min-height:2.5em}#near p{max-width:9em;font-size:clamp(22px,2.7vw,38px)}#near #hint{max-width:13em}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01s!important}}
+</style>
+</head>
+<body data-scene="gate">
+<h1 class="unseen">З Різдвом Христовим! Листівка «Небо і земля»</h1>
+<canvas id="c" tabindex="-1" role="img" aria-label="Паперова листівка на столі. На обкладинці «З Різдвом Христовим!», усередині «Христос народився!», над написом прорізано восьмикутну зорю, а перед ним гори з шарів паперу, ялинки, хати, церква й ангел із сурмою"></canvas>
+<div id="veil"></div>
+<main id="gate" class="layer"><button id="open" disabled>Завантаження 0 %</button></main>
+<section id="near" class="layer" ><p id="sing" lang="uk"></p><span id="hint">Торкніться, і ангел злетить до хат</span><div id="wish"><p>Миру й радості вашому дому!</p><button id="replay">Подивитися ще раз</button></div></section>
+<button id="again" hidden aria-label="Почати спочатку" title="Почати спочатку"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2 8.2A7.6 7.6 0 1 1 3.4 12"/><path d="M3.6 3.6v4.8h4.8"/></svg></button>
+<button id="sound" hidden aria-pressed="true" aria-label="Вимкнути музику"><svg viewBox="0 0 22 22" fill="currentColor" aria-hidden="true"><rect x="2" y="5" width="2.4" height="12" rx="1.2"/><rect x="7" y="2" width="2.4" height="18" rx="1.2"/><rect x="12" y="4" width="2.4" height="14" rx="1.2"/><rect x="17" y="6" width="2.4" height="10" rx="1.2"/></svg></button>
+<noscript><p style="position:fixed;inset:auto 0 40px;text-align:center">Щоб побачити листівку, увімкніть JavaScript.</p></noscript>
+
+<script>
+/* Якщо 3D на пристрої недоступне, лишається привітання й коляда */
+addEventListener('error', () => { const b = document.querySelector('#open'), B = document.body.classList; if (B.contains('ready') || B.contains('plain')) return; B.add('plain'); b.disabled = false; b.textContent = 'Увімкнути коляду'; let a; b.onclick = () => { a ??= new Audio('assets/carol.mp3'); a.paused ? a.play() : a.pause(); b.textContent = a.paused ? 'Увімкнути коляду' : 'Зупинити коляду'; }; });
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ===== Ядро сцени: кадр, світіння, звук, жести ===== */
+const { min, max, abs, sin, cos, PI, exp, sqrt, floor, hypot, atan2 } = Math;
+const clamp = (x, a = 0, b = 1) => min(b, max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+const rgb = h => new THREE.Color(h);                       // sRGB у лінійний простір
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = s => document.querySelector(s);
+const bytes = s => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
+
+/* Один трикутник на весь екран: основа всіх проходів обробки */
+const TRI = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+const pass = (body, uniforms = {}, more = {}) => new THREE.RawShaderMaterial({
+  glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms, ...more,
+  vertexShader: 'in vec3 position; out vec2 uv; void main(){ uv = position.xy*.5+.5; gl_Position = vec4(position.xy, 0., 1.); }',
+  fragmentShader: 'precision highp float; in vec2 uv; out vec4 o;\n' + body
+});
+
+class Stage {
+  constructor(canvas, look = {}, palette = []) {
+    this.look = { exposure: 1, bloom: .12, vignette: .22, grain: .012, lift: rgb('#000'), sat: 1, ...look };
+    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: 'high-performance' });
+    r.autoClear = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.setPixelRatio(1);
+    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(45, 1, .1, 600);
+    this.scale = 1; this.maxDpr = 2; this.time = 0; this.tick = null; this.fit = null; this.before = null;
+    this.hdr = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: window.__MSAA ?? 4 });
+    this.pix = false; this.low = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(4, 4) });
+    this.mips = Array.from({ length: 6 }, () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }));
+    this.quad = new THREE.Mesh(TRI); this.quad.frustumCulled = false; this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.Camera();
+    const u = v => ({ value: v });
+    this.down = pass(`uniform sampler2D t; uniform vec2 px; uniform float first;
+      vec3 g(float x, float y){ return min(texture(t, uv+px*vec2(x, y)).rgb, vec3(24.)); }
+      void main(){ vec3 e = g(0.,0.), q = g(-1.,-1.)+g(1.,-1.)+g(-1.,1.)+g(1.,1.), s = g(-2.,0.)+g(2.,0.)+g(0.,-2.)+g(0.,2.), c = g(-2.,-2.)+g(2.,-2.)+g(-2.,2.)+g(2.,2.);
+        vec3 r = e*.125+q*.125+s*.0625+c*.03125; if (first > 0.) { float l = max(r.r, max(r.g, r.b)); r *= mix(first, 1., smoothstep(.55, 1.5, l)); } o = vec4(r, 1.); }`, { t: u(null), px: u(new THREE.Vector2()), first: u(0) });
+    this.up = pass(`uniform sampler2D t; uniform vec2 px; uniform float k;
+      vec3 g(float x, float y){ return texture(t, uv+px*vec2(x, y)).rgb; }
+      void main(){ vec3 c = g(0.,0.)*4.+(g(-1.,0.)+g(1.,0.)+g(0.,-1.)+g(0.,1.))*2.+g(-1.,-1.)+g(1.,-1.)+g(-1.,1.)+g(1.,1.); o = vec4(c/16.*k, 1.); }`,
+      { t: u(null), px: u(new THREE.Vector2()), k: u(1) }, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+    this.comp = pass(`uniform sampler2D t, b; uniform float ex, bl, vg, gr, sat, asp, seed, veil; uniform vec3 lift, veilC;
+      float h(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q, q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+      vec3 tone(vec3 c){ float p = max(c.r, max(c.g, c.b)); if (p < .74) return c; float d = .26, n = 1.-d*d/(p+d-.74); c *= n/p; return mix(c, vec3(n), 1.-1./(.18*(p-n)+1.)); }
+      void main(){ vec3 c = texture(t, uv).rgb+texture(b, uv).rgb*bl; vec2 q = uv-.5; q.x *= mix(1., asp, .5);
+        c *= ex*(1.-vg*smoothstep(.18, .95, dot(q, q)*2.6)); c = c*(1.-lift)+lift*.5; float l = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(l), c, sat), 0.);
+        c = mix(tone(c), veilC, veil); c = mix(c*12.92, 1.055*pow(max(c, 1e-5), vec3(1./2.4))-.055, step(.0031308, c));
+        float n = h(gl_FragCoord.xy+seed)+h(gl_FragCoord.xy+seed+17.3)-1.; o = vec4(c+n*gr, 1.); }`,
+      { t: u(null), b: u(null), ex: u(1), bl: u(0), vg: u(0), gr: u(0), sat: u(1), asp: u(1), seed: u(0), lift: u(rgb('#000')), veil: u(0), veilC: u(rgb('#000')) });
+    /* Піксель-арт: сцена втричі дрібніша за екран пікселів, далі контури за глибиною, сітка Баєра й найближчий колір палітри */
+    const pal = Array.from({ length: 32 }, (_, i) => { const h = parseInt((palette[i % max(1, palette.length)] || '#000').slice(1), 16); return new THREE.Vector3((h >> 16) / 255, (h >> 8 & 255) / 255, (h & 255) / 255); });
+    this.art = pass(`uniform sampler2D t, b, d; uniform float ex, bl, vg, sat, asp, zn, zf; uniform vec3 pal[32];
+      float Z(ivec2 p){ ivec2 s = textureSize(d, 0); float v = texelFetch(d, clamp(p*3+1, ivec2(0), s-1), 0).r*2.-1.; return 2.*zn*zf/(zf+zn-v*(zf-zn)); }
+      vec3 tone(vec3 c){ float p = max(c.r, max(c.g, c.b)); if (p < .74) return c; float d = .26, n = 1.-d*d/(p+d-.74); c *= n/p; return mix(c, vec3(n), 1.-1./(.18*(p-n)+1.)); }
+      void main(){ ivec2 p = ivec2(gl_FragCoord.xy); vec3 c = vec3(0.); for (int i = 0; i < 9; i++) c += min(texelFetch(t, p*3+ivec2(i%3, i/3), 0).rgb, vec3(3.)); c = c/9.+texture(b, uv).rgb*bl; vec2 q = uv-.5; q.x *= mix(1., asp, .5);
+        c *= ex*(1.-vg*smoothstep(.18, .95, dot(q, q)*2.6)); float l = dot(c, vec3(.2126, .7152, .0722)); c = tone(max(mix(vec3(l), c, sat*1.12), 0.)); c = mix(c*12.92, 1.055*pow(max(c, 1e-5), vec3(1./2.4))-.055, step(.0031308, c));
+        float z = Z(p), e = max(max(Z(p+ivec2(1, 0)), Z(p-ivec2(1, 0))), max(Z(p+ivec2(0, 1)), Z(p-ivec2(0, 1)))); if ((e-z)/z > .10 && z < 90.) c *= .62;
+        ivec2 m = p&3; int y = m.x^m.y, k = ((y&1)<<3)|((m.y&1)<<2)|((y&2))|((m.y&2)>>1); c += (float(k)/15.-.5)*.062; float w = 9.; vec3 r = c; for (int i = 0; i < 32; i++){ vec3 g = (c-pal[i])*vec3(1.35, 1.9, 1.5); float s = dot(g, g); if (s < w) { w = s; r = pal[i]; } } o = vec4(r, 1.); }`,
+      { t: u(null), b: u(null), d: u(this.low.depthTexture), ex: u(1), bl: u(0), vg: u(0), sat: u(1), asp: u(1), zn: u(.1), zf: u(600), pal: u(pal) });
+    addEventListener('resize', () => this.resize());
+  }
+  get target() { return this.pix ? this.low : this.hdr; }
+  resize() {
+    const w = innerWidth || 390, h = innerHeight || 844, st = this.r.domElement.style; let W, H, D;
+    if (this.pix) { const p = min(devicePixelRatio || 1, 3), k = max(2, Math.round(min(w, h) * p / 172)); W = Math.ceil(w * p / k); H = Math.ceil(h * p / k); st.width = W * k / p + 'px'; st.height = H * k / p + 'px'; st.imageRendering = 'pixelated'; this.low.setSize(W * 3, H * 3); this.hdr.setSize(4, 4); D = 3; }
+    else { const d = min(devicePixelRatio || 1, this.maxDpr, sqrt(3.4e6 / (w * h))) * this.scale; W = max(2, floor(w * d)); H = max(2, floor(h * d)); st.width = st.height = st.imageRendering = ''; this.hdr.setSize(W, H); this.low.setSize(4, 4); D = 1; }
+    this.w = w; this.h = h; this.r.setSize(W, H, false); this.mips.forEach((m, i) => m.setSize(max(2, W * D >> (i + 1)), max(2, H * D >> (i + 1)))); this.cam.aspect = w / h; this.fit?.(w, h); this.cam.updateProjectionMatrix();
+  }
+  blit(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.qs, this.qc); }
+  draw() {
+    const { r, look: L, mips: M } = this; this.before?.(r);
+    const T = this.target; r.setRenderTarget(T); r.clear(); r.render(this.scene, this.cam);
+    let src = T; const D = this.down.uniforms, U = this.up.uniforms, C = this.comp.uniforms;
+    for (const m of M) { D.first.value = src === T ? (L.haze ?? .22) : 0; D.t.value = src.texture; D.px.value.set(1 / src.width, 1 / src.height); this.blit(this.down, m); src = m; }
+    for (let i = M.length - 1; i > 0; i--) { U.t.value = M[i].texture; U.px.value.set(1 / M[i].width, 1 / M[i].height); U.k.value = i > 3 ? (this.pix ? .45 : 1.15) : 1; this.blit(this.up, M[i - 1]); }
+    if (this.pix) { const A = this.art.uniforms; A.t.value = T.texture; A.b.value = M[0].texture; A.ex.value = L.exposure; A.bl.value = L.bloom / M.length; A.vg.value = L.vignette; A.sat.value = L.sat; A.asp.value = this.cam.aspect; A.zn.value = this.cam.near; A.zf.value = this.cam.far; return this.blit(this.art, null); }
+    C.t.value = T.texture; C.b.value = M[0].texture; C.ex.value = L.exposure; C.bl.value = L.bloom / M.length; C.vg.value = L.vignette; C.gr.value = L.grain; C.sat.value = L.sat; C.asp.value = this.cam.aspect; C.lift.value = L.lift; C.seed.value = (this.time * 61.7) % 97;
+    this.blit(this.comp, null);
+  }
+  /* Цикл сам стежить за швидкістю: якщо телефон не встигає, знижує роздільність, а не якість сцени */
+  run() {
+    let last = performance.now(), acc = 0, n = 0, good = 0;
+    const loop = now => {
+      requestAnimationFrame(loop); if (this.pix && now - last < 62) return; const dt = min(this.pix ? .09 : .05, (now - last) / 1000), raw = now - last; last = now;
+      if (document.hidden) return; this.time += dt; this.tick?.(dt, this.time); this.draw();
+      if (raw < 250 && !this.pix) { acc += raw; n++; }
+      if (n >= 50) { const ms = acc / n; acc = n = 0; if (ms > 25 && this.scale > .5) { this.scale = max(.5, this.scale * .84); good = 0; this.resize(); } else if (ms > 25 && this.slow) { this.slow(); this.slow = null; } else if (ms < 13 && this.scale < 1 && ++good > 6) { this.scale = min(1, this.scale * 1.1); good = 0; this.resize(); } }
+    };
+    requestAnimationFrame(loop);
+  }
+}
+
+/* Жести: повертання сцени, наближення, короткий дотик */
+class Look {
+  constructor(el, { yaw = .4, pitch = [-.08, .16], zoom = [.7, 1.12], tap } = {}) {
+    Object.assign(this, { tx: 0, ty: 0, x: 0, y: 0, tz: 1, z: 1, lim: yaw, pl: pitch, zl: zoom, on: false, idle: 0 }); const P = new Map(); let sx, sy, st, moved, pd;
+    el.addEventListener('pointerdown', e => { P.set(e.pointerId, e); el.setPointerCapture?.(e.pointerId); if (P.size === 1) { sx = e.clientX; sy = e.clientY; st = performance.now(); moved = 0; } pd = 0; });
+    el.addEventListener('pointermove', e => {
+      const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p.clientX, dy = e.clientY - p.clientY; moved += abs(dx) + abs(dy); P.set(e.pointerId, e); if (!this.on) return; if (this.steer && P.size === 1) return this.steer(dx, dy);
+      if (P.size === 2) { const [a, b] = [...P.values()], d = hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pd) this.tz = clamp(this.tz * pd / d, ...this.zl); pd = d; }
+      else { const k = 2.2 / max(innerWidth, 700); this.tx = clamp(this.tx - dx * k, -this.lim, this.lim); this.ty = clamp(this.ty + dy * k * .7, ...this.pl); this.idle = 0; this.drag?.(dx, dy, e); }
+    });
+    const end = e => { if (P.delete(e.pointerId) && moved < 9 && performance.now() - st < 400 && e.type === 'pointerup') tap?.((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('wheel', e => { if (!this.on) return; e.preventDefault(); this.tz = clamp(this.tz * exp(e.deltaY * .0009), ...this.zl); }, { passive: false });
+    addEventListener('keydown', e => { if (!this.on || e.target.closest?.('button')) return; const s = { ArrowLeft: [-.06, 0], ArrowRight: [.06, 0], ArrowUp: [0, .03], ArrowDown: [0, -.03] }[e.key]; if (s && this.steer) { e.preventDefault(); return this.steer(s[0] * 600, 0); } if (s) { e.preventDefault(); this.tx = clamp(this.tx + s[0], -this.lim, this.lim); this.ty = clamp(this.ty + s[1], ...this.pl); } });
+  }
+  step(dt) { const k = 1 - exp(-dt * 4.2); this.x += (this.tx - this.x) * k; this.y += (this.ty - this.y) * k; this.z += (this.tz - this.z) * k; this.idle += dt; }
+}
+
+/* Музика: звичайний <audio>, щоб звук ішов і на телефоні з вимкненим дзвінком */
+class Sound {
+  constructor(src, btn) {
+    const a = this.a = new Audio(); a.preload = 'auto'; a.src = src; this.btn = btn; this.want = false; this._t = 0; this._p = 0;
+    btn.addEventListener('click', () => { this.want = !this.want; a.muted = !this.want; this.paint(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.back = !a.paused; a.pause(); } else if (this.back) a.play().catch(() => {}); });
+  }
+  paint() { this.btn.setAttribute('aria-pressed', this.want); this.btn.setAttribute('aria-label', this.want ? 'Вимкнути музику' : 'Увімкнути музику'); }
+  start() { this.want = true; this.a.muted = false; this.play(); this.paint(); }
+  again(src) { const a = this.a; if (src) { this.mark = {}; a.src = src; } else a.currentTime = 0; this._t = 0; this.play(); }
+  play() { this.failed = false; this.a.play().catch(e => { if (e.name !== 'AbortError') this.failed = true; }); }
+  /* інший запис: keep означає «з того самого місця», тож файл беремо цілим, щоб перемотка працювала на будь-якому сервері */
+  async use(src, keep) {
+    const a = this.a, mark = this.mark = {}; if (!keep) { a.src = src; this.play(); return; }
+    const url = (this.files ??= {})[src] ??= await fetch(src).then(r => r.blob()).then(b => URL.createObjectURL(new Blob([b], { type: 'audio/mpeg' }))).catch(() => src); if (this.mark !== mark) return;
+    const t = a.currentTime, on = !a.paused; a.src = url; if (t > 0) a.addEventListener('loadedmetadata', () => { a.currentTime = min(t, a.duration - .1); }, { once: true }); if (on) this.play();
+  }
+  get t() { const c = this.a.currentTime, now = performance.now(); if (this.a.paused) { this._t = c; this._p = now; return c; } const g = this._t + (now - this._p) / 1000; this._t = abs(g - c) > .12 ? c : g; this._p = now; return this._t; }
+}
+
+/* Слова коляди: рядок з'являється перед співом, слово світлішає, щойно його заспівали */
+/* Годинник сценки. До дотику стоїть на -1, далі йде з нуля разом із записом: картинка не обганяє музики й не відстає від неї.
+   Керує трьома екранами: заставка (#gate), сценка, кінець (.end) */
+class Story {
+  constructor(sound, { start, reset, veil = [.2, 1.8] }) {
+    Object.assign(this, { t: -1, d: 0, lock: true, over: false, sound, veil, sheet: $('#veil') }); const open = $('#open');
+    const go = again => { this.t = 0; this.over = false; this.rerun = !!again; this.wait = performance.now(); this.lock = true; document.body.classList.remove('end'); reset(); again ? sound.again(this.first?.()) : sound.start(); };
+    open.addEventListener('click', () => { if (this.t >= 0) return; go(false); start?.(); $('#gate').inert = true; for (const q of ['#sound', '#again', '#style']) if ($(q)) $(q).hidden = false; $('#c').focus({ preventScroll: true }); });
+    const back = () => { if (this.t >= 0) { go(true); $('#c').focus({ preventScroll: true }); } }; $('#again').addEventListener('click', back); $('#replay').addEventListener('click', back);
+  }
+  end() { if (this.over) return; this.over = true; document.body.classList.add('end'); }
+  step(dt) {
+    this.d = 0; if (this.t < 0) return this.show(); const a = this.sound.a, now = performance.now();
+    if (this.wait) { if (!this.sound.failed && now - this.wait < 3000 && (a.paused || a.currentTime <= 0 || a.currentTime > 5)) return this.show(); this.wait = 0; }
+    if (this.lock && !a.paused && !a.ended) { const e = this.sound.t - this.t; this.d = abs(e) > 1.2 ? e : clamp(dt + e * .15, 0, .25); } else this.d = dt; this.t += this.d; this.show();
+  }
+  show() { this.sheet.style.opacity = !this.veil ? this.t < 0 || !this.rerun ? 0 : 1 - ease(.1, .9, this.t) : this.t < 0 ? 1 : 1 - ease(...this.veil, this.t); }
+}
+class Lyrics {
+  constructor(el, lines) { this.el = el; this.set(lines); }
+  set(lines) { this.L = lines; this.i = -1; this.el.classList.remove('on'); }
+  at(t) {
+    let k = -1; const L = this.L; for (let i = 0; i < L.length; i++) if (t >= L[i][0][0][1] - .55 && t < min(L[i][1] + .7, i + 1 < L.length ? L[i + 1][0][0][1] - .55 : 1e9)) k = i;
+    if (k !== this.i) { this.i = k; this.el.classList.toggle('on', k >= 0); if (k >= 0) this.el.replaceChildren(...L[k][0].flatMap(([w]) => { const s = document.createElement('span'); s.textContent = w; return [s, ' ']; })); }
+    if (k >= 0) L[k][0].forEach(([, a], j) => this.el.children[j].classList.toggle('sung', t >= a - .05));
+  }
+}
+
+/* Завантаження з чесним поступом у байтах */
+async function gather(list, tick) {
+  let got = 0; const total = list.reduce((s, f) => s + f[1], 0);
+  return Promise.all(list.map(async ([url]) => {
+    const res = await fetch(url); if (!res.ok) throw new Error(url + ' ' + res.status); const rd = res.body?.getReader?.(); if (!rd) return res.blob();
+    const parts = []; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; tick(min(1, got / total)); }
+    return new Blob(parts, { type: res.headers.get('content-type') || '' });
+  }));
+}
+const tiled = { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping };
+const texture = async (blob, opt = {}) => {
+  const url = URL.createObjectURL(blob), img = new Image(); img.src = url; await img.decode(); const t = new THREE.Texture(img); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; Object.assign(t, opt); t.needsUpdate = true; return t;
+};
+
+/* Ліпка моделей: складає примітиви в одну сітку з кольором і властивостями (затінення, світіння, сніг) */
+class Clay {
+  constructor() { this.p = []; this.n = []; this.c = []; this.a = []; this.m = new THREE.Matrix4(); this.st = []; }
+  push() { this.st.push(this.m.clone()); return this; } pop() { this.m = this.st.pop(); return this; }
+  move(x, y, z) { this.m.multiply(new THREE.Matrix4().makeTranslation(x, y, z)); return this; }
+  turn(ry, rx = 0, rz = 0) { this.m.multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ'))); return this; }
+  size(x, y = x, z = x) { this.m.multiply(new THREE.Matrix4().makeScale(x, y, z)); return this; }
+  add(g, col, { ao = 1, glow = 0, snow = 0, flat = false } = {}) {
+    if (flat || !g.attributes.normal) { g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); }
+    const P = g.attributes.position, N = g.attributes.normal, I = g.index, k = I ? I.count : P.count, C = rgb(col), M = this.m, Q = new THREE.Matrix3().getNormalMatrix(M), v = V3(), n = V3();
+    const flip = M.determinant() < 0; for (let i = 0; i < k; i++) {
+      const j0 = flip ? (i % 3 === 0 ? i : i % 3 === 1 ? i + 1 : i - 1) : i, j = I ? I.getX(j0) : j0; v.fromBufferAttribute(P, j); n.fromBufferAttribute(N, j); const A = typeof ao === 'function' ? ao(v, n) : ao, S = typeof snow === 'function' ? snow(v, n) : snow;
+      v.applyMatrix4(M); n.applyMatrix3(Q).normalize(); this.p.push(v.x, v.y, v.z); this.n.push(n.x, n.y, n.z); this.c.push(C.r, C.g, C.b); this.a.push(A, glow, S);
+    } return this;
+  }
+  box(w, h, d, col, o) { return this.add(new THREE.BoxGeometry(w, h, d), col, o); }
+  rod(r0, r1, h, col, o, s = 8) { return this.add(new THREE.CylinderGeometry(r1, r0, h, s), col, o); }
+  lathe(pts, s, col, o) { return this.add(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), s), col, o); }
+  /* поверхня y = f(x, z) над прямокутником: заокруглені снігові шапки */
+  pillow(w, d, nx, nz, f, col, o) { const g = new THREE.PlaneGeometry(w, d, nx, nz).rotateX(-PI / 2), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, f(P.getX(i), P.getZ(i))); g.computeVertexNormals(); return this.add(g, col, o); }
+  geo() { const g = new THREE.BufferGeometry(), f = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(a), k)); f('position', this.p, 3); f('normal', this.n, 3); f('color', this.c, 3); f('aux', this.a, 3); return g; }
+}
+
+/* Виліплені постаті: 16 байтів на вершину (місце, нормаль, колір, матеріал, світло) */
+const unpack = J => {
+  const b = bytes(J.v), d = new DataView(b.buffer), n = J.n, P = new Float32Array(n * 3), N = new Int8Array(n * 4), C = new Uint8Array(n * 4), E = new Uint8Array(n * 4), I = bytes(J.i);
+  for (let i = 0, o = 0; i < n; i++, o += 16) for (let k = 0; k < 3; k++) { P[i * 3 + k] = lerp(J.lo[k], J.hi[k], d.getUint16(o + k * 2, true) / 65535); N[i * 4 + k] = d.getInt8(o + 6 + k); C[i * 4 + k] = b[o + 9 + k]; E[i * 4 + k] = b[o + 13 + k]; C[i * 4 + 3] = b[o + 12]; }
+  const g = new THREE.BufferGeometry(), f = (k, a, s, z) => g.setAttribute(k, new THREE.BufferAttribute(a, s, z)); f('position', P, 3); f('normal', N, 4, true); f('color', C, 4, true); f('e', E, 4, true); g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(I.buffer) : new Uint16Array(I.buffer), 1)); return g;
+};
+/* Кнопка стилю: реалістична сцена або піксель-арт */
+function styler(stage, btn, change) {
+  const set = on => { stage.pix = on; document.body.classList.toggle('px', on); btn.textContent = on ? 'Реалістично' : 'Пікселі'; btn.setAttribute('aria-label', on ? 'Показати реалістичну сцену' : 'Показати сцену в піксельному стилі'); stage.resize(); change?.(on); };
+  btn.addEventListener('click', () => { set(!stage.pix); try { history.replaceState(null, '', stage.pix ? '#pixel' : '#real'); } catch {} }); if (location.hash === '#pixel') set(true); return set;
+}
+
+/* ===== «Небо і земля»: папір, світло, м'яка тінь ===== */
+const SH = 1536, LIGHT = {
+  uKeyD: { value: V3(-.50, .72, .48).normalize() }, uKeyC: { value: rgb('#fff') }, uAmb: { value: rgb('#fff') }, uBg: { value: rgb('#fff') }, uEve: { value: 0 }, uT: { value: 0 }, uRise: { value: 0 },
+  uSh: { value: null }, uShM: { value: new THREE.Matrix4() }, uStarP: { value: V3(0, 7.2, -4.2) }, uGlow: { value: rgb('#ffeed6') }, uY: { value: new Float32Array(14) }, uTh: { value: .01 }
+};
+const COMMON = /* glsl */`
+precision highp float;
+uniform vec3 uKeyD, uKeyC, uAmb, uBg, uStarP, uGlow, cameraPosition; uniform float uEve, uT, uRise; uniform sampler2D uSh; uniform mat4 uShM;
+float h21(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q, q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+float shadow(vec3 P, vec3 N){ vec3 p = P+N*.040; vec4 q = uShM*vec4(p, 1.); vec2 u = q.xy*.5+.5; if (u.x < .01 || u.x > .99 || u.y < .01 || u.y > .99) return 1.; float z = dot(p, uKeyD);
+  float a = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))*6.2831853; mat2 m = mat2(cos(a), sin(a), -sin(a), cos(a)); float b = 0., n = 0.;
+  for (int i = 0; i < 8; i++){ float r = sqrt((float(i)+.5)/8.), t = float(i)*2.4; float d = texture(uSh, u+m*vec2(cos(t), sin(t))*r*.022).r; if (d > z+.03) { b += d-z; n += 1.; } }
+  if (n < .5) return 1.; float R = clamp(b/n*.0062, .0011, .022), s = 0.; for (int i = 0; i < 14; i++){ float r = sqrt((float(i)+.5)/14.), t = float(i)*2.4+.7; s += step(texture(uSh, u+m*vec2(cos(t), sin(t))*r*R).r, z+.03); } return s/14.; }
+/* папір: матовий, трохи волокнистий, ледь просвічує */
+vec3 paper(vec3 alb, vec3 N, vec3 P, float ao, float thin){ vec2 g = abs(N.y) > .6 ? P.xz : abs(N.z) > .5 ? P.xy : P.zy; float f = vn(g*vec2(46., 60.))*.5+vn(g*vec2(150., 120.))*.5; alb *= .965+.07*f;
+  float d = dot(N, uKeyD), s = mix(.14, 1., shadow(P, N*sign(d+1e-4))); vec3 c = alb*(uAmb*ao*(.80+.20*N.y)+uKeyC*(max(d, 0.)*s+max(-d, 0.)*.30*thin*s)); vec3 L = uStarP-P; float q = dot(L, L); c += alb*uGlow*uEve*.42*max(dot(N, L)/sqrt(q)*.6+.4, 0.)*ao/(1.+q*.045); return c; }
+`;
+const HEAD = 'precision highp float; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 cameraPosition; uniform float uT, uTh, uRise, uY[14];\n';
+const raw = (vs, fs, u, more) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...LIGHT, ...u }, vertexShader: HEAD + vs, fragmentShader: COMMON + 'out vec4 o;\n' + fs, ...more });
+const still = m => { m.frustumCulled = false; return m; };
+/* Кожна річ має дві подоби: видиму і тіньову. vs рахує світову точку P і нормаль N */
+class Table {
+  constructor(stage) {
+    this.scene = stage.scene; this.sh = new THREE.Scene(); this.rt = new THREE.WebGLRenderTarget(SH, SH, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); LIGHT.uSh.value = this.rt.texture; this.cam = new THREE.OrthographicCamera(-9.4, 9.4, 9.4, -9.4, .1, 60);
+    const D = LIGHT.uKeyD.value, c = this.cam; c.position.set(0, 2.2, 0).addScaledVector(D, 28); c.lookAt(0, 2.2, 0); c.updateMatrixWorld(); c.matrixWorldInverse.copy(c.matrixWorld).invert(); LIGHT.uShM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.cc = new THREE.Color();
+  }
+  add(geo, vs, fs, u = {}, { side = THREE.DoubleSide, cast = true, order = 0, more = {} } = {}) {
+    const m = still(new THREE.Mesh(geo, raw(vs + ' gl_Position = projectionMatrix*viewMatrix*vec4(P, 1.); }', fs, u, { side, ...more }))); m.renderOrder = order; this.scene.add(m);
+    if (cast) this.sh.add(still(new THREE.Mesh(geo, raw('uniform mat4 uShM;\n' + vs + ' gl_Position = uShM*vec4(P, 1.); }', 'in vec3 P; void main(){ o = vec4(dot(P, uKeyD), 0., 0., 1.); }', u, { side: THREE.DoubleSide })))); return m;
+  }
+  render(r) { r.getClearColor(this.cc); const a = r.getClearAlpha(); r.setClearColor(new THREE.Color(-900, 0, 0), 1); r.setRenderTarget(this.rt); r.clear(); r.render(this.sh, this.cam); r.setClearColor(this.cc, a); }
+}
+
+/* ---------- витинанка: пелюстки, ромби, зірки ---------- */
+const petal = (cx, cy, a, r0, r1, w) => { const p = new THREE.Path(), c = cos(a), s = sin(a), P = (r, q) => [cx + c * r - s * q, cy + s * r + c * q], m = lerp(r0, r1, .62); p.moveTo(...P(r0, 0)); p.bezierCurveTo(...P(lerp(r0, r1, .25), w * .35), ...P(m, w * 1.25), ...P(r1, 0)); p.bezierCurveTo(...P(m, -w * 1.25), ...P(lerp(r0, r1, .25), -w * .35), ...P(r0, 0)); return p; };
+const rhomb = (cx, cy, a, l, w) => { const p = new THREE.Path(), c = cos(a), s = sin(a); [[l, 0], [0, w], [-l, 0], [0, -w]].forEach(([r, q], i) => p[i ? 'lineTo' : 'moveTo'](cx + c * r - s * q, cy + s * r + c * q)); p.closePath(); return p; };
+const spark = (cx, cy, n, R, r, a0 = PI / 2) => { const p = new THREE.Path(); for (let i = 0; i < n * 2; i++) { const a = a0 + i * PI / n, q = i % 2 ? r : R; p[i ? 'lineTo' : 'moveTo'](cx + cos(a) * q, cy + sin(a) * q); } p.closePath(); return p; };
+const dot = (cx, cy, r) => { const p = new THREE.Path(); p.absarc(cx, cy, r, 0, 2 * PI, true); return p; };
+function starHoles(cx, cy, z = .88) {
+  const h = [spark(cx, cy, 8, .40 * z, .185 * z)]; for (let k = 0; k < 8; k++) { const a = PI / 2 + k * PI / 4, b = a + PI / 8, at = (r, q) => [cx + cos(q) * r * z, cy + sin(q) * r * z]; h.push(petal(cx, cy, a, .50 * z, 1.02 * z, .125 * z), rhomb(...at(.80, b), b, .155 * z, .062 * z), dot(...at(1.10, b), .060 * z), rhomb(...at(k % 2 ? 1.33 : 1.42, a), a, (k % 2 ? .19 : .29) * z, .058 * z), petal(cx, cy, b - .115, 1.20 * z, 1.34 * z, .030 * z), petal(cx, cy, b + .115, 1.20 * z, 1.34 * z, .030 * z)); } return h;
+}
+/* кругла сніжинка на нитці: 8 або 6 променів */
+function rosette(n, R) {
+  const s = new THREE.Shape(), N = n * 24; for (let i = 0; i <= N; i++) { const a = i / N * 2 * PI + PI / 2, q = abs(cos(a * n / 2 - PI * n / 4)), l = R * (.70 + .30 * q ** 1.6 - .05 * abs(sin(a * n - PI / 2 * n)) ** 3); s[i ? 'lineTo' : 'moveTo'](cos(a) * l, sin(a) * l); }
+  s.holes.push(spark(0, 0, n, R * .20, R * .09)); for (let k = 0; k < n; k++) { const a = PI / 2 + k * 2 * PI / n, b = a + PI / n; s.holes.push(petal(0, 0, a, R * .25, R * .58, R * .070), rhomb(cos(a) * R * .74, sin(a) * R * .74, a, R * .115, R * .045), petal(0, 0, b, R * .27, R * .50, R * .038), dot(cos(b) * R * .585, sin(b) * R * .585, R * .034)); for (const t of [-1, 1]) s.holes.push(rhomb(cos(a + t * .16) * R * .655, sin(a + t * .16) * R * .655, a + t * .5, R * .060, R * .020)); }
+  return s;
+}
+
+/* ---------- та сама церква й хати, що в «Першій зорі», але з паперу ---------- */
+const WOOD = '#9dbad3', WOOD2 = '#f3f8fc', DARK = '#6d96ba', PALE = '#f3f8fc', STONE = '#c3d6e6', SNOW = '#3f74a6', TRIM = '#dbe7f1', GOLD = '#d9ab55';
+const smin = (a, b, k) => { const h = clamp(.5 + .5 * (b - a) / k); return lerp(b, a, h) - k * h * (1 - h); };
+class Model extends Clay {
+  constructor() { super(); this.g = []; this.tag = [0, 0]; }
+  add(g, c, o) { const k = this.p.length; super.add(g, c, o); for (let i = k; i < this.p.length; i += 3) this.g.push(this.tag[0], this.tag[1]); return this; }
+  geo() { const g = super.geo(); g.setAttribute('tag', new THREE.BufferAttribute(new Float32Array(this.g), 2)); return g; }
+}
+const under = (a, b) => v => v.y > 0 ? a : b;                 // під стріхою темніше
+function windowAt(C, x, y, z, ry, w, h, delay) {
+  C.push().move(x, y, z).turn(ry); const t = C.tag; C.tag = [delay, 0]; C.box(w + .11, h + .11, .05, TRIM, { ao: .75 }); C.push().move(0, 0, .032); C.add(new THREE.PlaneGeometry(w, h), '#ffffff', { glow: 1 }); C.pop();
+  C.push().move(0, 0, .04).box(.022, h, .015, DARK, { ao: .6 }).move(0, h * .12, 0).box(w, .022, .015, DARK, { ao: .6 }).pop(); C.push().move(0, -h / 2 - .07, .05).box(w + .16, .035, .09, SNOW, { snow: 1 }).pop(); C.tag = t; C.pop();
+}
+function cross(C, y, s) { C.push().move(0, y, 0).size(s); C.push().move(0, .5, 0).box(.07, 1, .07, GOLD, { ao: 1 }).pop(); C.push().move(0, .66, 0).box(.52, .07, .07, GOLD, { ao: 1 }).pop(); C.push().move(0, .66, 0).turn(0, 0, PI / 4).box(.2, .035, .035, GOLD).box(.035, .2, .035, GOLD).pop(); C.pop(); }
+function hut(C, kind, dl) {
+  const W = kind ? PALE : WOOD2; C.tag = [dl, kind ? 0 : 1];
+  C.push().move(0, .09, 0).box(3.0, .18, 2.16, STONE, { ao: .55 }).pop(); C.push().move(0, .52, 0).box(2.84, .86, 2.0, W, { ao: under(.40, .95) }).pop();
+  if (!kind) for (const sx of [-1, 1]) for (const sz of [-1, 1]) C.push().move(sx * 1.40, .52, sz * .98).box(.16, .86, .16, WOOD, { ao: under(.35, .8) }).pop();
+  C.tag = [dl, 0];
+  C.push().move(0, .47, 1.01).box(.52, .82, .05, TRIM, { ao: .6 }).move(0, -.02, .02).box(.40, .72, .04, kind ? '#3b5570' : DARK, { ao: .6 }).pop();
+  for (const x of [-.82, .82]) windowAt(C, x, .57, 1.02, 0, .34, .38, dl); for (const s of [-1, 1]) windowAt(C, s * 1.44, .57, .1, s * PI / 2, .32, .36, dl + .02);
+  C.push().move(0, .93, 0).box(3.52, .07, 2.70, WOOD, { ao: .5 }).pop();
+  const f = (x, z) => { const e = min(1.80 - abs(x), 1.39 - abs(z)); return .955 + .15 * (1 - exp(-max(e, 0) * 11)) + smin(max(e, 0) * .96, 1.17, .16) + .012 * sin(x * 5 + z * 3); };
+  C.pillow(3.60, 2.78, 26, 20, f, SNOW, { snow: 1, ao: v => clamp(.62 + (v.y - .95) * .5, .62, 1) });
+  C.push().move(.62, 2.13, .02).box(.26, .62, .26, STONE, { ao: .7 }).move(0, .36, 0).box(.33, .10, .33, SNOW, { snow: 1 }).pop();
+}
+const CROSSV = (L, w) => [[w, L], [w, w], [L, w], [L, -w], [w, -w], [w, -L], [-w, -L], [-w, -w], [-L, -w], [-L, w], [-w, w], [-w, L]];
+function skirt(C, verts, prof, col, o) {                       // дах-«опасання» навколо зрубу
+  const at = (k, [d, y]) => { const [x, z] = verts[k % verts.length]; return V3(x + Math.sign(x) * d, y, z + Math.sign(z) * d); }, p = [];
+  for (let k = 0; k < verts.length; k++) for (let j = 0; j < prof.length - 1; j++) { const a = at(k, prof[j]), b = at(k + 1, prof[j]), c = at(k + 1, prof[j + 1]), d = at(k, prof[j + 1]); for (const v of [a, b, c, a, c, d]) p.push(v.x, v.y, v.z); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); C.add(g, col, { flat: true, ...o });
+}
+function church(C) {
+  const L = 2.35, w = 1.0, lit = -.06; C.tag = [lit, 1];
+  for (const [a, b] of [[w, L], [L, w]]) { C.tag = [lit, 0]; C.push().move(0, .1, 0).box(a * 2 + .16, .2, b * 2 + .16, STONE, { ao: .6 }).pop(); C.tag = [lit, 1]; C.push().move(0, .78, 0).box(a * 2, 1.2, b * 2, WOOD2, { ao: under(.30, .85) }).pop(); C.push().move(0, 2.05, 0).box(a * 2 - .1, 1.0, b * 2 - .1, WOOD2, { ao: under(.40, .80) }).pop(); }
+  C.tag = [lit, 2]; skirt(C, CROSSV(L, w), [[.74, 1.10], [.80, 1.10]], WOOD, { ao: .4 }); skirt(C, CROSSV(L, w), [[.80, 1.10], [.83, 1.17], [.76, 1.24], [.42, 1.46], [-.06, 1.80]], SNOW, { snow: .97 }); skirt(C, CROSSV(L, w), [[0, 1.42], [.78, 1.09]], DARK, { ao: .22 });
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (const [x, z] of [[1.66, 3.02], [3.02, 1.66]]) C.push().move(sx * x, .62, sz * z).rod(.045, .045, 1.0, WOOD, { ao: .7 }, 6).pop();
+  // схили над раменами хреста
+  const arm = (x, z) => 2.42 + .10 * (1 - exp(-max(min(1.24 - abs(x), 2.62 - abs(z)), 0) * 12)) + smin(max(1.24 - abs(x), 0) * 1.12, max(2.62 - abs(z), 0) * 2.3, .14);
+  for (const r of [0, PI / 2]) { C.push().turn(r); C.tag = [lit, 0]; C.push().move(0, 2.41, 0).box(2.42, .06, 5.18, WOOD, { ao: .4 }).pop(); C.tag = [lit, 2]; C.pillow(2.48, 5.24, 18, 40, arm, SNOW, { snow: (v, n) => n.y > .62 ? .98 : .84 }); C.pop(); }
+  // середохрестя: четверик, восьмерик, шатро, ліхтар, маківка
+  C.tag = [lit, 1]; C.push().move(0, 3.12, 0).box(2.0, .95, 2.0, WOOD2, { ao: under(.45, .7) }).pop();
+  C.tag = [lit, 2]; C.push().turn(PI / 4); C.lathe([[1.78, 3.50], [1.82, 3.56], [1.74, 3.62], [1.42, 3.88], [1.20, 4.02]], 4, SNOW, { flat: true, snow: .96 }); C.lathe([[1.38, 3.5], [1.78, 3.49]], 4, DARK, { flat: true, ao: .3 }); C.pop();
+  C.push().turn(PI / 8); C.tag = [lit, 1]; C.push().move(0, 4.22, 0).rod(1.02, 1.02, .66, WOOD2, { flat: true, ao: under(.42, .85) }, 8).pop();
+  C.tag = [lit, 2]; C.lathe([[1.0, 4.50], [1.34, 4.48]], 8, DARK, { flat: true, ao: .3 }); C.lathe([[1.34, 4.48], [1.38, 4.54], [1.30, 4.62], [1.02, 4.92], [.74, 5.32], [.52, 5.76], [.38, 6.14], [.33, 6.26]], 8, SNOW, { flat: true, snow: (v, n) => n.y > .55 ? .92 : .55 });
+  C.tag = [lit, 0]; C.push().move(0, 6.42, 0).rod(.25, .25, .34, WOOD2, { flat: true, ao: .7 }, 8).pop(); C.pop();
+  for (let i = 0; i < 8; i++) { const a = i * PI / 4; windowAt(C, sin(a) * .955, 4.22, cos(a) * .955, a, .20, .32, lit); }
+  const cup = (y, s) => { C.tag = [lit, 2]; C.push().move(0, y, 0).size(s); C.lathe([[.30, 0], [.41, .07], [.45, .19], [.40, .33], [.25, .48], [.11, .62], [.045, .78], [0, .86]], 14, SNOW, { snow: (v, n) => n.y > .35 ? .9 : .5 }); C.pop(); C.tag = [lit, 0]; };
+  cup(6.56, .95); cross(C, 7.32, .74);
+  for (const r of [0, PI / 2, PI, -PI / 2]) { C.push().turn(r).move(0, 0, 1.72); C.tag = [lit, 0]; C.push().move(0, 3.86, 0).rod(.15, .15, .30, WOOD2, { ao: .7 }, 8).pop(); cup(3.98, .56); cross(C, 4.42, .40); C.pop(); }
+  // вікна нави й притвор із відчиненими дверима
+  for (const r of [0, PI / 2, -PI / 2]) { C.push().turn(r); for (const x of [-.48, .48]) windowAt(C, x, 2.12, L - .03, 0, .24, .34, lit); C.pop(); } for (const s of [-1, 1]) { windowAt(C, s * 1.64, .86, w + .02, 0, .26, .42, lit); windowAt(C, s * (w + .02), .86, 1.64, s * PI / 2, .26, .42, lit); }
+  C.push().move(0, 0, 2.95); C.tag = [lit, 0]; for (const s of [-1, 1]) C.push().move(s * .62, .72, .42).rod(.055, .055, 1.3, WOOD2, { ao: .8 }, 8).pop();
+  C.push().move(0, .74, -.36).box(.86, 1.16, .08, TRIM, { ao: .8 }).pop(); C.push().move(0, .70, -.31).add(new THREE.PlaneGeometry(.62, 1.02), '#ffffff', { glow: 1.25 }).pop(); C.push().move(0, .08, .1).box(1.5, .14, 1.1, STONE, { ao: .8 }).pop();
+  const pr = (x, z) => 1.40 + .09 * (1 - exp(-max(.86 - abs(x), 0) * 14)) + smin(max(.86 - abs(x), 0) * 1.05, .84, .10); C.push().move(0, 1.40, 0).box(1.66, .06, 1.46, WOOD, { ao: .4 }).pop(); C.tag = [lit, 2]; C.pillow(1.74, 1.52, 16, 8, pr, SNOW, { snow: 1 }); C.push().move(0, 1.41, .73); { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.80, 0, 0, .80, 0, 0, 0, .82, 0]), 3)); C.tag = [lit, 1]; C.add(g, WOOD2, { flat: true, ao: .7 }); } C.pop(); C.push().move(0, 0, .62); C.tag = [lit, 0]; cross(C, 2.18, .34); C.pop(); C.pop();
+}
+function tower(C) {
+  C.tag = [0, 0]; C.push().move(0, .09, 0).box(1.72, .18, 1.72, STONE, { ao: .6 }).pop(); C.tag = [0, 1]; C.push().move(0, .80, 0).box(1.5, 1.3, 1.5, WOOD2, { ao: under(.35, .85) }).pop(); C.tag = [0, 2];
+  C.push().turn(PI / 4); C.lathe([[1.0, 1.42], [1.40, 1.36]], 4, DARK, { flat: true, ao: .3 }); C.lathe([[1.40, 1.36], [1.43, 1.42], [1.34, 1.48], [1.0, 1.72], [.84, 1.82]], 4, SNOW, { flat: true, snow: .97 });
+  C.lathe([[.84, 2.62], [1.24, 2.58]], 4, DARK, { flat: true, ao: .3 }); C.lathe([[1.24, 2.58], [1.28, 2.64], [1.18, 2.72], [.78, 3.18], [.44, 3.68], [.20, 4.10], [.06, 4.30]], 4, SNOW, { flat: true, snow: (v, n) => n.y > .55 ? .94 : .62 }); C.pop();
+  C.tag = [0, 0]; for (const x of [-.52, 0, .52]) for (const z of [-.52, .52]) { C.push().move(x, 2.2, z).box(.09, .84, .09, WOOD, { ao: .7 }).pop(); if (!x) C.push().move(z, 2.2, x).box(.09, .84, .09, WOOD, { ao: .7 }).pop(); }
+  C.push().move(0, 1.92, 0).box(1.16, .16, 1.16, WOOD2, { ao: .8 }).pop(); C.push().move(0, 2.08, 0); C.lathe([[.27, 0], [.25, .05], [.18, .16], [.15, .30], [.10, .37], [0, .39]], 14, '#a98a4e', { ao: .9 }); C.pop(); cross(C, 4.26, .46);
+}
+
+/* ---------- листівка: сторінки, рельєф із шарів, ялинки, село ---------- */
+const PW = 10, PL = 8.8, ZS = -4.4;                            // ширина, довжина сторінки, лінія згину
+const TONES = ['#3b6c9b', '#5a8ab6', '#79a3c9', '#95b8d7', '#aecae2', '#c3d8ea', '#d3e3f0', '#dfebf5', '#e8f1f8', '#eff6fb', '#f4f9fd', '#f8fbfe', '#fbfdff', '#fdfeff'].map(rgb);
+const merge = parts => { const g = new THREE.BufferGeometry(), out = {}; for (const [n, k] of [['position', 3], ['normal', 3]]) { const a = []; for (const p of parts) a.push(...(p.index ? p.toNonIndexed() : p).attributes[n].array); out[n] = new THREE.BufferAttribute(new Float32Array(a), k); g.setAttribute(n, out[n]); } return g; };
+function makeTable(T) {
+  const g = new THREE.PlaneGeometry(240, 240).rotateX(-PI / 2); T.add(g, 'in vec3 position; out vec3 P; void main(){ P = position+vec3(0., -.075, 0.);', /* glsl */`in vec3 P; void main(){ float s = shadow(P, vec3(0., 1., 0.)); vec2 q = max(abs(P.xz-vec2(0., 0.))-vec2(5., 4.4), 0.); float d = length(q), ao = 1.-.42*exp(-d*2.6)-.16*exp(-d*.55); vec3 k = uBg*(.70*ao+.30*s); o = vec4(mix(k, uBg, smoothstep(9., 26., length(P.xz))), 1.); }`, {}, { cast: false });
+}
+/* обкладинка: зовні біла, всередині синя; прорізана зоря світить наскрізь */
+function makeCover(T) {
+  const s = new THREE.Shape(), r = .10, w = PW / 2; s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(w, PL - r); s.quadraticCurveTo(w, PL, w - r, PL); s.lineTo(-w + r, PL); s.quadraticCurveTo(-w, PL, -w, PL - r); s.closePath(); s.holes.push(...starHoles(0, 7.16));
+  const st = [[-4.1, 7.9, .17], [-3.05, 8.25, .09], [-2.25, 7.55, .12], [-4.35, 6.15, .10], [2.35, 8.2, .11], [3.15, 7.35, .09], [4.25, 7.95, .15], [4.4, 6.05, .10], [-4.2, 4.6, .09], [4.15, 4.35, .10], [-2.15, 6.05, .07], [2.2, 5.95, .07]]; st.forEach(([x, y, q]) => s.holes.push(spark(x, y, 4, q, q * .30)));
+  const g = new THREE.ExtrudeGeometry(s, { depth: .05, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -.05), M = { value: new THREE.Matrix4() }, vs = 'in vec3 position, normal; uniform mat4 uM; out vec3 P, N, L, K; void main(){ L = position; K = normal; vec4 q = uM*vec4(position, 1.); P = q.xyz; N = mat3(uM)*normal;';
+  T.add(g, vs, /* glsl */`in vec3 P, N, L, K; uniform float uOpen; void main(){ vec3 n = normalize(N); bool ins = K.z > .5; vec3 alb = ins ? mix(vec3(.046, .150, .325), vec3(.075, .215, .42), smoothstep(8.8, 2., L.y)) : vec3(.93, .955, .975);
+    float ao = 1.; if (ins) { float d = L.y; ao = mix(.42, 1., mix(1., smoothstep(-.4, 4.6, d), uOpen)); } vec3 c = paper(alb, n, P, ao, ins ? .35 : .6); vec2 q = L.xy-vec2(0., 7.16); c += alb*uGlow*uEve*(ins ? 1.1 : .2)*exp(-dot(q, q)*.22); o = vec4(c, 1.); }`, { uM: M, uOpen: T.open });
+  const v = new THREE.PlaneGeometry(PW - .3, PL - .3).translate(0, PL / 2, -.030); T.add(v, vs.replace('normal;', 'normal;'), /* glsl */`in vec3 P, N, L, K; uniform float uOpen; void main(){ vec3 n = normalize(N); vec2 q = L.xy-vec2(0., 7.16); float r = length(q); vec3 day = mix(vec3(.80, .90, .98), vec3(1.), exp(-r*r*.8))*uBg*1.12, eve = mix(vec3(1., .80, .50), vec3(1., .95, .84), exp(-r*r*1.6))*(1.35+.5*exp(-r*r*2.)); vec3 c = mix(day, eve, uEve); if (!gl_FrontFacing) c = paper(vec3(.060, .185, .385), -n, P, .62, 0.); o = vec4(c, 1.); }`, { uM: M, uOpen: T.open }, { cast: false });
+  return { M, vs };
+}
+function printed(T, cover, tex, w, h, y, z, back) {              // друк на папері
+  const g = new THREE.PlaneGeometry(w, h); if (back) g.rotateX(PI); g.translate(0, y, z); T.add(g, 'in vec2 uv; out vec2 tq;\n' + cover.vs + ' tq = uv;', 'in vec3 P, N, L, K; in vec2 tq; uniform sampler2D tP; uniform vec3 uInk; void main(){ float a = texture(tP, tq).a; if (a < .01) discard; vec3 n = normalize(N); o = vec4(paper(uInk, gl_FrontFacing ? n : -n, P, .92, .3)+uInk*uGlow*uEve*.42, a); }', { uM: cover.M, tP: { value: tex }, uInk: { value: rgb(back ? '#2f6296' : '#f4f9fd') } }, { cast: false, order: 3, side: THREE.FrontSide, more: { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 } });
+}
+/* рельєф: кожен шар є окремим аркушем, що їздить угору й униз */
+function makeRelief(T, S, ao) {
+  const P = [], N = [], L = []; const base = new THREE.BoxGeometry(PW, .06, PL).translate(0, -.03, 0).toNonIndexed(); P.push(...base.attributes.position.array); N.push(...base.attributes.normal.array); for (let i = 0; i < base.attributes.position.count; i++) L.push(0, 1);
+  S.layers.forEach((polys, k) => { const id = k + 1; for (const rings of polys) {
+    const R = rings.map(a => { const r = []; for (let i = 0; i < a.length; i += 2) r.push(new THREE.Vector2(a[i], a[i + 1])); return r; }); if (THREE.ShapeUtils.isClockWise(R[0])) R[0].reverse(); R.slice(1).forEach(h => { if (!THREE.ShapeUtils.isClockWise(h)) h.reverse(); });
+    const F = THREE.ShapeUtils.triangulateShape(R[0], R.slice(1)), all = R.flat(); for (const f of F) for (const i of [f[0], f[2], f[1]]) { P.push(all[i].x, 1, all[i].y); N.push(0, 1, 0); L.push(id, 1); }
+    for (const r of R) for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], l = hypot(b.x - a.x, b.y - a.y) || 1, nx = (b.y - a.y) / l, nz = -(b.x - a.x) / l; for (const [q, y] of [[a, 1], [b, 1], [b, 0], [a, 1], [b, 0], [a, 0]]) { P.push(q.x, y, q.y); N.push(nx, 0, nz); L.push(id, y); } }
+  } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); g.setAttribute('lay', new THREE.BufferAttribute(new Float32Array(L), 2)); const [x0, z0, w, d] = S.box;
+  T.add(g, 'in vec3 position, normal; in vec2 lay; out vec3 P, N; out vec2 G; void main(){ int i = int(lay.x+.5); P = position; if (i > 0) P.y = uY[i]-(1.-lay.y)*uTh; N = normal; G = lay;', /* glsl */`in vec3 P, N; in vec2 G; uniform sampler2D tAO; uniform vec4 uBox; uniform vec3 uC[14];
+    void main(){ int id = int(G.x+.5); vec2 q = (P.xz-uBox.xy)/uBox.zw; bool box = all(greaterThan(q, vec2(0.))) && all(lessThan(q, vec2(1.))); vec3 n = normalize(N), alb = id == 0 && !box ? vec3(.93, .955, .975) : uC[id]; if (!gl_FrontFacing && n.y < .5) n = -n;
+      float a = box ? texture(tAO, q).r : 1.; a = mix(1., .26+.74*a, uRise); if (n.y < .5) a = mix(.55, 1., a)*.9; if (!box) { float s = max(-4.4-P.z+.0, 0.); a *= mix(1., .72+.28*smoothstep(-4.4, -2.5, P.z), uRise); }
+      if (id == 0 && box) { float k = sin(q.y*70.+sin(q.x*46.+q.y*9.)*1.4); alb = mix(alb, uC[1], smoothstep(.86, .97, k)*.35); } o = vec4(paper(alb, n, P, a, .35), 1.); }`, { tAO: { value: ao }, uBox: { value: new THREE.Vector4(x0, z0, w, d) }, uC: { value: TONES } });
+}
+const POP = 'float pop(float t){ t = clamp(t, 0., 1.); float s = t-1.; return 1.+s*s*(2.3*s+1.3); }\n';
+function makeTrees(T, S) {
+  const tier = [[.0, 1], [.105, .74], [.055, .745], [.165, .49], [.085, .50], [.215, .245], [.115, .255], [.26, .06], [.035, .075], [.035, -.06]], s = new THREE.Shape(); tier.forEach(([x, y], i) => s[i ? 'lineTo' : 'moveTo'](x, y)); [...tier].reverse().forEach(([x, y]) => s.lineTo(-x, y)); s.closePath(); for (const [y, l, w] of [[.80, .062, .020], [.60, .066, .028], [.385, .072, .034], [.165, .070, .036]]) s.holes.push(rhomb(0, y, PI / 2, l, w)); for (const [x, y] of [[.085, .315], [.115, .115]]) for (const t of [-1, 1]) s.holes.push(rhomb(x * t, y, PI / 2 - t * .5, .042, .014));
+  const a = new THREE.ShapeGeometry(s), b = a.clone().rotateY(PI / 2), m = merge([a, b]), g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', m.attributes.position); g.setAttribute('normal', m.attributes.normal); const n = S.trees.length, A = new Float32Array(n * 4), B = new Float32Array(n * 3);
+  S.trees.forEach(([x, z, l, h, r], i) => { A.set([x, z, h, r * PI], i * 4); B.set([l, r, .35 + .45 * (1 - (z - ZS) / PL) + r * .18], i * 3); }); g.setAttribute('iA', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(B, 3)); g.instanceCount = n;
+  T.add(g, POP + 'in vec3 position, normal; in vec4 iA; in vec3 iB; uniform float uGrow; out vec3 P, N; out vec2 G; void main(){ float c = cos(iA.w), s = sin(iA.w), k = pop((uGrow-iB.z)*3.2); mat2 m = mat2(c, s, -s, c); vec3 p = position*iA.z; p.x += sin(uT*1.1+iA.x*2.+iA.y)*.012*position.y*position.y; p.xz = m*p.xz; p *= vec3(mix(.3, 1., k), k, mix(.3, 1., k)); P = vec3(iA.x, uY[int(iB.x+.5)]-step(uGrow, iB.z)*30., iA.y)+p; N = normal; N.xz = m*N.xz; G = vec2(iB.y, position.y);',
+    'in vec3 P, N; in vec2 G; void main(){ vec3 n = normalize(N); if (dot(n, cameraPosition-P) < 0.) n = -n; vec3 alb = G.x < .42 ? vec3(.93, .96, .985) : G.x < .74 ? vec3(.50, .68, .84) : vec3(.105, .27, .47); n = normalize(n+vec3(0., .35, 0.)); o = vec4(paper(alb, n, P, mix(.50, 1., smoothstep(-.05, .6, G.y)), 1.), 1.); }', { uGrow: T.grow });
+}
+function makeHomes(T, S) {
+  const C = new Model(), B = [], put = (x, z, l, r, s, d, f) => { const k = C.p.length / 3; C.push().turn(r).size(s); f(); C.pop(); for (let i = k; i < C.p.length / 3; i++) B.push(x, z, l, d); };
+  const [cx, cz, cl] = S.church; put(cx, cz, cl, 0, .262, .62, () => church(C)); put(cx + 1.30, cz + .42, cl, -.15, .262, .70, () => tower(C)); S.huts.forEach(([x, z, l, r], i) => put(x, z, l, r, .245, .52 + i * .035, () => hut(C, i % 2, .1)));
+  const g = C.geo(); g.setAttribute('iB', new THREE.BufferAttribute(new Float32Array(B), 4));
+  T.add(g, POP + 'in vec3 position, normal, color, aux; in vec4 iB; uniform float uGrow; out vec3 P, N, C, A; void main(){ float k = pop((uGrow-iB.w)*2.6); vec3 p = position*vec3(mix(.5, 1., k), k, mix(.5, 1., k)); P = p+vec3(iB.x, uY[int(iB.z+.5)]-step(uGrow, iB.w)*30., iB.y); N = normal; C = color; A = aux;',
+    'in vec3 P, N, C, A; void main(){ vec3 n = normalize(N); if (A.y > 0.) { vec3 day = vec3(.20, .40, .62)*uAmb*1.2, eve = vec3(1., .66, .30)*1.9; o = vec4(mix(day, eve, uEve), 1.); return; } o = vec4(paper(C, n, P, mix(.55, 1., A.x), .5), 1.); }', { uGrow: T.grow });
+}
+
+/* ---------- паперовий ангел, сніжинки на нитках, паперовий сніг ---------- */
+/* Складений із паперу: шати гармошкою, крила з прорізаним краєм, у руках сурма. Летить головою вперед (+z) */
+function makeAngel(T) {
+  const p = [], n = [], c = [], w = [], TILT = .92, ct = cos(TILT), st = sin(TILT), lean = ([x, y, z]) => [x, y * ct - z * st, y * st + z * ct];
+  const put = (a, b, d, k, q = [0, 0, 0]) => { const u = V3(...b).sub(V3(...a)), v = V3(...d).sub(V3(...a)), m = u.cross(v).normalize(); [a, b, d].forEach((t, i) => { p.push(...t); n.push(m.x, m.y, m.z); c.push(k); w.push(q[i]); }); };
+  const tri = (a, b, d, k) => put(lean(a), lean(b), lean(d), k), quad = (a, b, d, e, k) => { tri(a, b, d, k); tri(a, d, e, k); };
+  const ring = (rows, K, col) => { for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < K; k++) { const at = (j, q) => { const [y, r, fold = 0, z = 0, flat = .8] = rows[j], a = q / K * 2 * PI, R = r * (1 - fold * (q % 2)); return [sin(a) * R, y, z + cos(a) * R * flat]; }; quad(at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1), typeof col === 'function' ? col(i, k) : col); } };
+  ring([[.40, .085], [.10, .150, .16], [-.34, .245, .24, -.05], [-.78, .345, .30, -.13], [-.80, .335, .30, -.13]], 20, i => i === 3 ? 3 : 0);          // шати з золотим краєм
+  ring([[.62, .050], [.585, .125, 0, 0, .62], [.44, .098, 0, 0, .75], [.40, .092]], 12, i => i === 2 ? 3 : 0); ring([[.70, .038], [.60, .042]], 8, 2);   // стан, пояс, шия
+  ring([[.915, .004], [.895, .060], [.835, .094], [.765, .084], [.705, .040], [.69, .004]], 10, 2); ring([[.945, .004, 0, -.02], [.920, .078, 0, -.02], [.850, .114, 0, -.022], [.765, .104, 0, -.040], [.700, .070, 0, -.060], [.66, .030, 0, -.07]], 10, 4);
+  for (let k = 0; k < 24; k++) { const a = k / 24 * 2 * PI, b = (k + 1) / 24 * 2 * PI, P = (q, r) => [sin(q) * r, .83 + cos(q) * r, -.10]; quad(P(a, .150), P(b, .150), P(b, .205), P(a, .205), 3); }                       // німб
+  for (const s of [-1, 1]) { const A = [s * .115, .56, .02], B = [s * .15, .50, .20], D = [s * .035, .70, .31]; for (const [a, b, r, R] of [[A, B, .036, .046], [B, D, .046, .062]]) { const d = V3(...b).sub(V3(...a)).normalize(), u = V3(0, 1, 0).cross(d).normalize(), v = d.clone().cross(u); for (let k = 0; k < 6; k++) { const at = (o, q, l) => { const x = V3(...o).addScaledVector(u, cos(q * PI / 3) * l).addScaledVector(v, sin(q * PI / 3) * l); return [x.x, x.y, x.z]; }; quad(at(a, k, r), at(b, k, R), at(b, k + 1, R), at(a, k + 1, r), 0); } } }   // рукави
+  { const a = V3(0, .745, .09), b = V3(0, .84, .74), K = 8, at = (t, k, r) => { const q = k / K * 2 * PI, x = a.clone().lerp(b, t); return [x.x + cos(q) * r, x.y + sin(q) * r, x.z]; }; for (const [t0, t1, r0, r1] of [[0, .72, .012, .018], [.72, 1, .018, .085]]) for (let k = 0; k < K; k++) quad(at(t0, k, r0), at(t1, k, r1), at(t1, k + 1, r1), at(t0, k + 1, r0), 3); }
+  /* крила: шість пер на кожному, довші до кінчика */
+  const root = lean([0, .55, -.09]); for (const s of [-1, 1]) { const at = (x, y, z) => [s * x, root[1] + y, root[2] + z], tr = (a, b, d, q, k = 1) => s > 0 ? put(a, b, d, k, q) : put(a, d, b, k, [q[0], q[2], q[1]]), L = 1.18, lead = t => at(.05 + t * L, .16 * sin(t * PI * .7), .16 * sin(t * PI * .8) - .10 * t * t), trail = (t, l) => at(.05 + t * L * .96, .13 * sin(t * PI * .7) - l * .30, .10 * sin(t * PI * .8) - l), F = 6;
+    for (let i = 0; i < F; i++) { const t0 = i / F, t1 = (i + 1) / F, l = lerp(.26, .66, sin((t0 + .10) * PI * .62)) * (i === F - 1 ? .86 : 1), a = lead(t0), b = lead(t1), d = trail(t1 + .05, l), e = trail(t0 + .10, l * .93), m = trail(t0 + .03, l * .55), g = trail(t1 + .02, l * .58), Q = t => clamp(t); tr(a, b, g, [Q(t0), Q(t1), Q(t1)]); tr(a, g, m, [Q(t0), Q(t1), Q(t0)]); tr(m, g, d, [Q(t0), Q(t1), Q(t1)], 5); tr(m, d, e, [Q(t0), Q(t1), Q(t0)], 5); } }
+  const g = new THREE.BufferGeometry(); for (const [k, a, q] of [['position', p, 3], ['normal', n, 3], ['kind', c, 1], ['wing', w, 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), q));
+  const u = { uM: { value: new THREE.Matrix4() }, uFlap: { value: 0 }, uB: { value: ['#f3f8fc', '#e3eef8', '#efd6c2', '#e3ad4e', '#8d5f3c', '#b9d3ea'].map(rgb) } };
+  T.add(g, 'in vec3 position, normal; in float kind, wing; uniform mat4 uM; uniform float uFlap; out vec3 P, N; out float K; void main(){ vec3 p = position; if (wing > 0.) { float s = sign(p.x), e = abs(p.x)-.05, k = uFlap*(.55+.60*wing); p.x = s*(.05+e*cos(k)); p.y += e*sin(k); } vec4 q = uM*vec4(p, 1.); P = q.xyz; N = normalize(mat3(uM)*normal); K = kind;',
+    'in vec3 P, N; in float K; uniform vec3 uB[6]; void main(){ vec3 n = normalize(N); if (dot(n, cameraPosition-P) < 0.) n = -n; vec3 alb = uB[int(K+.5)]; o = vec4(paper(alb, n, P, 1., .8)+alb*uAmb*.16+alb*uGlow*uEve*.34, 1.); }', u); return u;
+}
+function makeRosettes(T) {
+  return [[-3.55, 6.35, .86, 8, .0], [3.55, 5.85, .96, 8, 1.7], [-2.55, 7.55, .42, 6, .6], [2.42, 7.62, .40, 6, 2.6]].map(([x, y, R, n, ph]) => {
+    const g = new THREE.ExtrudeGeometry(rosette(n, R), { depth: .022, bevelEnabled: false, curveSegments: 5 }).translate(0, 0, -.011), u = { uM: { value: new THREE.Matrix4() } }; T.add(g, 'in vec3 position, normal; uniform mat4 uM; out vec3 P, N; void main(){ vec4 q = uM*vec4(position, 1.); P = q.xyz; N = mat3(uM)*normal;', 'in vec3 P, N; void main(){ vec3 n = normalize(N); o = vec4(paper(vec3(.95, .975, 1.), n, P, 1., .8), 1.); }', u);
+    const l = new THREE.BoxGeometry(.012, 1, .012).translate(0, .5, 0), v = { uM: { value: new THREE.Matrix4() } }; T.add(l, 'in vec3 position, normal; uniform mat4 uM; out vec3 P, N; void main(){ vec4 q = uM*vec4(position, 1.); P = q.xyz; N = normal;', 'in vec3 P, N; void main(){ o = vec4(vec3(.80, .88, .95)*(uAmb+uKeyC*.35), 1.); }', v, { cast: false }); return { x, y, R, ph, u, v };
+  });
+}
+function makeFlakes(T, n = 90) {
+  const cv = document.createElement('canvas'); cv.width = 768; cv.height = 256; const g = cv.getContext('2d'); g.fillStyle = '#fff';
+  for (let k = 0; k < 3; k++) { g.save(); g.translate(128 + k * 256, 128); for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * PI / 3); g.beginPath(); if (k === 0) { g.moveTo(0, 0); g.lineTo(26, -58); g.lineTo(0, -118); g.lineTo(-26, -58); } else if (k === 1) { g.moveTo(-9, 0); g.lineTo(-9, -56); g.lineTo(-38, -84); g.lineTo(-9, -80); g.lineTo(0, -118); g.lineTo(9, -80); g.lineTo(38, -84); g.lineTo(9, -56); g.lineTo(9, 0); } else { g.moveTo(-13, 0); g.quadraticCurveTo(-52, -62, 0, -118); g.quadraticCurveTo(52, -62, 13, 0); } g.fill(); g.restore(); } g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * PI / 3 + (k === 1 ? PI / 6 : 0)); g.beginPath(); if (k === 1) g.arc(0, -17, 5, 0, 7); else { g.moveTo(0, -44); g.lineTo(9, -64); g.lineTo(0, -88); g.lineTo(-9, -64); } g.fill(); g.restore(); } g.globalCompositeOperation = 'source-over'; g.restore(); }
+  const tex = new THREE.CanvasTexture(cv); tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; const b = new THREE.InstancedBufferGeometry(), q = new Float32Array(n * 4).map(() => Math.random()); const pl = new THREE.PlaneGeometry(1, 1); b.setIndex(pl.index); b.setAttribute('position', pl.attributes.position); b.setAttribute('uv', pl.attributes.uv); b.setAttribute('q', new THREE.InstancedBufferAttribute(q, 4)); b.instanceCount = n;
+  return T.add(b, 'in vec3 position; in vec2 uv; in vec4 q; uniform float uFall; out vec3 P, N; out vec2 t; out float a; void main(){ float v = .30+.25*q.w, f = fract(q.y-uT*v*.075), an = uT*(.5+q.x)+q.z*20., b = sin(uT*.7+q.w*30.)*.7; vec3 c = vec3((q.x-.5)*17.+sin(uT*.35+q.z*20.)*.7, f*11.5-.2, (q.z-.5)*13.+1.); float s = .13+.17*q.w*q.w; vec3 X = vec3(cos(an), 0., sin(an)), Y = vec3(-sin(an)*sin(b), cos(b), cos(an)*sin(b)); P = c+(X*position.x+Y*position.y)*s*2.; N = cross(X, Y); t = vec2((uv.x+floor(q.w*2.999))/3., uv.y); a = uFall*smoothstep(0., .06, f)*smoothstep(1., .90, f); if (c.z < -4.2+c.y*.2 && abs(c.x) < 5.4 && c.y < 9.) a = 0.;',
+    'in vec3 P, N; in vec2 t; in float a; uniform sampler2D tF; void main(){ float k = texture(tF, t).a*a; if (k < .35) discard; vec3 n = normalize(N); if (dot(n, cameraPosition-P) < 0.) n = -n; float d = max(dot(n, uKeyD), 0.); o = vec4(vec3(.95, .975, 1.)*(uAmb+uKeyC*(.35+.65*d)*.8), 1.); }', { tF: { value: tex }, uFall: T.fall }, { cast: false });
+}
+
+/* ---------- запуск і драматургія ---------- */
+/* секунди запису: [коли, висота ноти] мелодії; початки приспівів; рядки коляди */
+const MEL = [[5.24,65],[5.82,65],[6.11,64],[6.4,65],[6.68,67],[6.97,69],[7.55,69],[7.84,67],[8.13,69],[8.42,70],[8.7,72],[9.28,74],[9.57,72],[9.86,70],[10.15,69],[10.43,67],[11.04,69],[12.32,65],[12.9,65],[13.19,64],[13.48,65],[13.77,67],[14.05,69],[14.63,69],[14.92,67],[15.21,69],[15.5,70],[15.78,72],[16.36,74],[16.65,72],[16.94,70],[17.23,69],[17.52,67],[18.12,65],[19.43,74],[20.01,74],[20.3,74],[20.59,72],[20.88,74],[21.16,72],[21.45,70],[21.74,69],[22.32,69],[22.61,69],[22.89,67],[23.18,69],[23.47,70],[23.76,67],[24.05,67],[24.34,67],[24.63,67],[24.91,72],[25.2,70],[25.49,69],[25.78,67],[26.07,65],[26.36,64],[26.64,62],[26.93,64],[27.22,60],[27.51,65],[28.09,65],[28.38,64],[28.66,65],[28.95,67],[29.24,69],[29.67,69],[29.82,69],[30.11,67],[30.39,69],[30.68,70],[30.97,72],[31.26,74],[31.55,72],[31.84,70],[32.13,69],[32.42,69],[32.73,67],[33.39,65],[34.65,65],[35.23,65],[35.51,64],[35.8,65],[36.09,67],[36.38,69],[36.96,69],[37.25,67],[37.53,69],[37.82,70],[38.11,72],[38.69,74],[38.98,72],[39.26,70],[39.55,69],[39.84,67],[40.44,69],[41.73,65],[42.31,65],[42.6,64],[42.88,65],[43.17,67],[43.46,69],[44.04,69],[44.33,67],[44.61,69],[44.9,70],[45.19,72],[45.77,74],[46.06,72],[46.35,70],[46.63,69],[46.92,67],[47.53,65],[48.84,74],[49.42,74],[49.71,74],[49.99,72],[50.28,74],[50.57,72],[50.86,70],[51.15,69],[51.72,69],[52.01,69],[52.3,67],[52.59,69],[52.88,70],[53.17,67],[53.46,67],[53.74,67],[54.03,67],[54.32,72],[54.61,70],[54.9,69],[55.19,67],[55.47,65],[55.76,64],[56.05,62],[56.34,64],[56.63,60],[56.92,65],[57.49,65],[57.78,64],[58.07,65],[58.36,67],[58.65,69],[59.08,69],[59.22,69],[59.51,67],[59.8,69],[60.09,70],[60.38,72],[60.67,74],[60.96,72],[61.24,70],[61.53,69],[61.83,69],[62.14,67],[62.79,65],[64.06,65],[64.63,65],[64.92,64],[65.21,65],[65.5,67],[65.79,69],[66.36,69],[66.65,67],[66.94,69],[67.23,70],[67.52,72],[68.09,74],[68.38,72],[68.67,70],[68.96,69],[69.25,67],[69.85,69],[71.13,65],[71.71,65],[72.0,64],[72.29,65],[72.58,67],[72.87,69],[73.44,69],[73.73,67],[74.02,69],[74.31,70],[74.6,72],[75.18,74],[75.46,72],[75.75,70],[76.04,69],[76.33,67],[76.94,65],[78.24,74],[78.82,74],[79.11,74],[79.4,72],[79.69,74],[79.98,72],[80.27,70],[80.56,69],[81.13,69],[81.42,69],[81.71,67],[82.0,69],[82.29,70],[82.57,67],[82.86,67],[83.15,67],[83.44,67],[83.73,72],[84.02,70],[84.31,69],[84.59,67],[84.88,65],[85.17,64],[85.46,62],[85.75,64],[86.04,60],[86.32,65],[86.9,65],[87.19,64],[87.48,65],[87.77,67],[88.06,69],[88.49,69],[88.63,69],[88.92,67],[89.21,69],[89.5,70],[89.79,72],[90.07,74],[90.36,72],[90.65,70],[90.94,69],[91.23,69],[91.54,67],[92.2,65],[93.46,74],[94.04,74],[94.33,74],[94.62,72],[94.91,74],[95.19,72],[95.48,70],[95.77,69],[96.35,69],[96.64,69],[96.93,67],[97.21,69],[97.5,70],[97.79,67],[98.08,67],[98.37,67],[98.66,67],[98.94,72],[99.23,70],[99.52,69],[99.81,67],[100.1,65],[100.39,64],[100.68,62],[100.96,64],[101.25,60],[101.54,65],[102.12,65],[102.41,64],[102.69,65],[102.98,67],[103.27,69],[103.7,69],[103.85,69],[104.14,67],[104.43,69],[104.71,70],[105.0,72],[105.29,74],[105.58,72],[105.87,70],[106.2,69],[106.55,69],[106.92,67],[107.69,65]], REFR = [19.43,48.84,78.24,93.46],
+  WORDS = [[[["Небо",5.24],["і",6.11],["земля,",6.4]],6.97],[[["Небо",6.97],["і",7.84],["земля,",8.13]],8.7],[[["Нині",8.7],["торжествують,",9.86]],12.2],[[["Ангели,",12.32],["люди,",13.48]],14.05],[[["Ангели,",14.05],["люди,",15.21]],15.78],[[["Весело",15.78],["празнують.",17.23]],19.3],[[["Христос",19.43],["родився,",20.3]],21.74],[[["Бог",21.74],["воплотився,",22.32]],24.05],[[["Ангели",24.05],["співають,",24.91]],25.78],[[["Царіє",25.78],["вітають,",26.64]],27.51],[[["Поклін",27.51],["віддають,",28.38]],29.24],[[["Пастиріє",29.24],["грають,",30.39]],30.97],[[["Чудо,",30.97],["чудо",31.55],["повідають!",32.13]],34.53],[[["Во",34.65],["Вифлеємі",35.23]],36.38],[[["Во",36.38],["Вифлеємі",36.96]],38.11],[[["Весела",38.11],["новина:",39.55]],41.6],[[["Чистая",41.73],["Діва,",42.88]],43.46],[[["Чистая",43.46],["Діва,",44.61]],45.19],[[["Породила",45.19],["Сина.",46.92]],48.71],[[["Христос",48.84],["родився,",49.71]],51.15],[[["Бог",51.15],["воплотився,",51.72]],53.46],[[["Ангели",53.46],["співають,",54.32]],55.19],[[["Царіє",55.19],["вітають,",56.05]],56.92],[[["Поклін",56.92],["віддають,",57.78]],58.65],[[["Пастиріє",58.65],["грають,",59.8]],60.38],[[["Чудо,",60.38],["чудо",60.96],["повідають!",61.53]],63.94],[[["І",64.06],["ми",64.63],["рожденну",64.92]],65.79],[[["І",65.79],["ми",66.36],["рожденну",66.65]],67.52],[[["Богу",67.52],["поклін",68.67],["даймо,",69.25]],71.01],[[["«Слава",71.13],["во",72.0],["вишніх»",72.29]],72.87],[[["«Слава",72.87],["во",73.73],["вишніх»",74.02]],74.6],[[["Йому",74.6],["заспіваймо.",75.75]],78.12],[[["Христос",78.24],["родився,",79.11]],80.56],[[["Бог",80.56],["воплотився,",81.13]],82.86],[[["Ангели",82.86],["співають,",83.73]],84.59],[[["Царіє",84.59],["вітають,",85.46]],86.32],[[["Поклін",86.32],["віддають,",87.19]],88.06],[[["Пастиріє",88.06],["грають,",89.21]],89.79],[[["Чудо,",89.79],["чудо",90.36],["повідають!",90.94]],93.35],[[["Христос",93.46],["родився,",94.33]],95.77],[[["Бог",95.77],["воплотився,",96.35]],98.08],[[["Ангели",98.08],["співають,",98.94]],99.81],[[["Царіє",99.81],["вітають,",100.68]],101.54],[[["Поклін",101.54],["віддають,",102.41]],103.27],[[["Пастиріє",103.27],["грають,",104.43]],105.0],[[["Чудо,",105.0],["чудо",105.58],["повідають!",106.2]],108.92]];
+const stage = new Stage($('#c'), { exposure: 1, bloom: .22, haze: .06, vignette: .10, sat: 1, grain: .006 }), { scene, cam } = stage, U = LIGHT;
+const DAY = { bg: '#dce7f0', amb: '#8fb0d0', key: '#fff8ef' }, EVE = { bg: '#4f769c', amb: '#4b78a8', key: '#739cc8' }, mixTo = (u, a, b, k, m = 1) => u.value.copy(a).lerp(b, k).multiplyScalar(m), C0 = Object.fromEntries(Object.entries(DAY).map(([k, v]) => [k, rgb(v)])), C1 = Object.fromEntries(Object.entries(EVE).map(([k, v]) => [k, rgb(v)]));
+const T = new Table(stage); T.open = { value: 0 }; T.grow = { value: 0 }; T.fall = { value: 0 };
+const VIEW = { wide: 0, d0: 50, d1: 47 };
+stage.fit = (w, h) => {
+  const a = w / h, side = a >= 1.25, t = Math.tan(14 * PI / 180), W = VIEW.wide = side ? clamp((a - .80) / .55) : 0, aw = a * (1 - .20 * W); cam.fov = 28;
+  VIEW.d0 = max(5.75 / (t * aw), 6.6 / t); VIEW.d1 = max(6.5 / (t * aw), 7.6 / t); VIEW.up = 0;
+  /* слова під листівкою: лишаємо їм місце, а листівку підіймаємо й за потреби відсуваємо */
+  if (!side) { const room = h - max(.09 * h, 56) - 2.44 * clamp(.063 * w, 23, 31) - 52; VIEW.d1 = max(VIEW.d1, 6.45 * h / max(room - 20, 120) / t); VIEW.up = max(0, .478 * h + 3.23 * h / (VIEW.d1 * t) - room); }
+  VIEW.low = clamp((a - .60) / .3); VIEW.drop = lerp(clamp((a - .44) / .14) * .115, .13, VIEW.low);   // поки обкладинка стає сторч, даємо їй місце вгорі
+  VIEW.up0 = max(0, h * .5 + 1.91 * h / (VIEW.d0 * t) + 74 - h * (side ? .93 : .87));
+};
+let cover, angel, rose, now = 0, noteI = 0, swoop = -9, eve = 0, ring = 0; const bump = new Float32Array(14);
+const look = new Look($('#c'), { yaw: .75, pitch: [-.30, .38], zoom: [.42, 1.15], tap: () => { if (story.t < 0) return $('#open').disabled || $('#open').click(); if (story.t > 8) { swoop = now; document.body.classList.add('fed'); } } });
+const sound = new Sound('assets/carol.mp3', $('#sound')), lyrics = new Lyrics($('#sing'), WORDS);
+const story = new Story(sound, { start: () => look.on = true, reset: () => { noteI = ring = eve = 0; swoop = -9; bump.fill(0); look.tx = look.ty = 0; look.tz = 1; }, veil: null });
+const back = (a, b, x) => { x = clamp((x - a) / (b - a)); const s = x - 1; return 1 + s * s * (2.1 * s + 1.1); };
+const M4 = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion(), S1 = V3(1, 1, 1);
+
+/* ангел кружляє над листівкою: одне коло за дев'ять тактів коляди */
+function flight(s, k) { const w = 2 * PI * s / 15.6; return V3(3.3 * sin(w) + .45 * sin(2 * w + 1) + k * .8 * sin(w * 3), 4.5 + .95 * sin(2 * w + .7) - k * 1.7, 1.7 + 2.7 * cos(w) + .4 * cos(2 * w)); }
+function state(t, dt) {                                       // t: секунди від дотику
+  const s = calm && t > 0 ? t + 9 : t, m = sound.t, live = !sound.a.paused; lyrics.at(live ? m : -9);
+  const op = back(.25, 3.3, s), th = clamp(op, 0, 1.05) * 101 * PI / 180 + .012; T.open.value = ease(1.2, 3.4, s); const rise = ease(2.1, 6.4, s); U.uRise.value = rise; T.grow.value = max(0, (s - 3.7) / 3.6); T.fall.value = ease(6.5, 11, s);
+  /* земля грає мелодію: що вища нота, то вищий шар паперу вона підіймає; небо (сніжинки) відгукується на приспів */
+  if (live) { if (noteI && m < MEL[noteI - 1][0] - .5) noteI = 0; while (noteI < MEL.length && MEL[noteI][0] <= m) { const h = 1 + (MEL[noteI++][1] - 60) / 14 * 12; for (let i = 1; i < 14; i++) bump[i] = min(1.5, bump[i] + 1.05 * exp(-(((i - h) / 1.5) ** 2))); ring = 1; } }
+  const chorus = REFR.some(r => m >= r && m < r + 14.6) || m > REFR[3] ? 1 : 0, Y = U.uY.value; ring *= exp(-dt * 2.6); for (let i = 1; i < 14; i++) { bump[i] *= exp(-dt * 3.6); const r = back(2.1 + i * .16, 4.6 + i * .16, s); Y[i] = max(lerp(i * .012, i * .225, r) + (calm ? 0 : bump[i] * lerp(.085, .12, chorus) * rise), Y[i - 1] + .012); } U.uTh.value = lerp(.010, .046, rise);
+  /* вечір надходить із другим куплетом, а до приспіву вже світиться прорізана зоря */
+  const wantE = ease(35, 48.5, t); eve += (wantE - eve) * (1 - exp(-dt * 1.6)); if (state.eve !== undefined) eve = state.eve; U.uEve.value = eve;
+  mixTo(U.uBg, C0.bg, C1.bg, eve); mixTo(U.uAmb, C0.amb, C1.amb, eve, lerp(1.02, 1.05, eve)); mixTo(U.uKeyC, C0.key, C1.key, eve, lerp(.98, .62, eve)); document.body.classList.toggle('eve', eve > .5);
+  cover.M.value.makeRotationX(PI / 2 - th).setPosition(0, lerp(.20, .02, ease(.2, 1.6, s)), ZS);
+  /* сніжинки на нитках спускаються, коли сторінка стане */
+  rose.forEach((r, i) => { const k = back(4.6 + i * .25, 6.8 + i * .25, s), y = lerp(8.75, r.y, k), z = ZS + .42 + sin(now * .5 + r.ph) * .05, a = sin(now * .42 + r.ph * 2) * .85, q = clamp(k); M4.compose(V3(r.x + sin(now * .6 + r.ph) * .04, y, z), Q.setFromEuler(E.set(0, a, sin(now * .8 + r.ph) * .03 + (calm ? 0 : chorus * ring * .10 * (i % 2 ? 1 : -1)))), S1.clone().multiplyScalar(max(q, .001))); r.u.uM.value.copy(M4); r.v.uM.value.compose(V3(r.x, y + r.R * .95 * q, z), Q.identity(), V3(1, max(8.72 - y - r.R * .95 * q, .001) * q + .0001, 1)); });
+  /* ангел */
+  const b0 = 4.9, fs = calm ? 7.2 : s - b0, sw = now - swoop, dive = sw < 3.2 ? ease(0, 1.1, sw) * (1 - ease(1.7, 3.2, sw)) : 0, p = flight(fs, dive), f = flight(fs + .05, dive), inn = ease(0, 3.0, fs); p.lerp(V3(13, 9.5, 7), 1 - inn); f.lerp(V3(13, 9.5, 7), 1 - ease(0, 3.0, fs + .05)); const d = f.sub(p).normalize(), hd = atan2(d.x, d.z), w2 = flight(fs + .5, dive).sub(flight(fs, dive)), turn = clamp((atan2(w2.x, w2.z) - hd + 3 * PI) % (2 * PI) - PI, -.9, .9);
+  angel.uFlap.value = .16 + (.34 - .16 * dive) * sin(now * 2 * PI * .62) + .30 * dive; M4.compose(p, Q.setFromEuler(E.set(-Math.asin(clamp(d.y, -1, 1)) * .7, hd, -turn * .55, 'YXZ')), V3(1, 1, 1).multiplyScalar(s > b0 ? 1.22 : .0001)); angel.uM.value.copy(M4);
+  /* камера */
+  const W = VIEW.wide, c = lerp(ease(.6, 5.6, s), ease(.1, 5.0, s), VIEW.low), over = ease(.1, 1.3, s) * (1 - ease(2.4, 5.2, s)), R = lerp(VIEW.d0, VIEW.d1, c) * (1 + .25 * over * VIEW.low) * look.z * (1 - .05 * ease(10, 40, s)), pit = clamp(lerp(.93, lerp(.40, .36, W), c) + look.y + (calm ? 0 : .012 * sin(now * .19)), .06, 1.25), yaw = lerp(0, -.10, c) + look.x + (calm ? 0 : lerp(.02, .075, c) * sin(now * .14)), ty = lerp(0, 3.05, c), tz = lerp(.1, -1.1, c);
+  cam.position.set(.30 * c * (1 - W) + sin(yaw) * cos(pit) * R, ty + sin(pit) * R, tz + cos(yaw) * cos(pit) * R); cam.rotation.set(-pit, yaw, 0, 'YXZ'); cam.setViewOffset(stage.w, stage.h, -stage.w * .13 * W * c, (lerp(VIEW.up0, VIEW.up, c) - VIEW.drop * stage.h * over) * min(1, look.z), stage.w, stage.h); cam.updateMatrixWorld();
+  document.body.classList.toggle('zoomed', look.z < .8); document.body.dataset.scene = t < 0 ? 'gate' : s < 4.4 ? 'open' : 'near';
+}
+stage.tick = (dt, t) => { now = t; look.step(dt); story.step(dt); if (sound.a.ended || story.t > 125) story.end(); state(story.t, dt); };
+
+/* друк: літери малюємо на полотні тим самим шрифтом, що й сторінка */
+function print(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.textAlign = 'center'; draw(g); const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; return t; }
+async function boot() {
+  const bar = $('#open'), [js, a] = await gather([['assets/scene.json', 26000], ['assets/ao.webp', 69000]], p => { bar.style.setProperty('--p', p); bar.textContent = `Завантаження ${Math.round(p * 100)} %`; });
+  const S = JSON.parse(await js.text()), ao = await texture(a); await Promise.race([Promise.all([document.fonts.load('400 100px "Bona Nova"', 'Різдвом'), document.fonts.load('italic 400 100px "Bona Nova"', 'Різдвом')]), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
+  makeTable(T); cover = makeCover(T); makeRelief(T, S, ao); makeTrees(T, S); makeHomes(T, S); angel = makeAngel(T); rose = makeRosettes(T); makeFlakes(T, innerWidth < 700 ? 70 : 110);
+  printed(T, cover, print(1536, 560, g => { g.font = '400 236px "Bona Nova", Georgia, serif'; g.fillText('Христос', 768, 200); g.fillText('народився!', 768, 448); }), 7.7, 2.807, 4.26, .006, false);
+  printed(T, cover, print(1536, 640, g => { g.font = 'italic 400 252px "Bona Nova", Georgia, serif'; g.fillText('З Різдвом', 768, 270); g.fillText('Христовим!', 768, 540); }), 8.0, 3.333, 2.75, -.056, true);
+  stage.before = r => T.render(r); stage.resize(); bar.disabled = false; bar.style.setProperty('--p', 1); bar.textContent = 'Почати сценку'; document.body.classList.add('ready');
+  if (window.__STOP) { window.__ready = 1; window.__frame = (t, o = {}) => { Object.assign(look, o.look || {}); now = max(t, 0) + 20; state.eve = o.eve ?? 0; stage.time = now; if (o.bump) bump.fill(o.bump); $('#veil').style.opacity = 0; $('#again').hidden = $('#sound').hidden = t < 0; document.body.classList.toggle('end', !!o.end); state(t, 0); lyrics.at(o.sing ?? t); stage.draw(); }; } else stage.run();
+}
+boot();
+</script>
+</body>
+</html>
